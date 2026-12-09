@@ -1,23 +1,26 @@
 """Bounded store for assembled request results.
 
-The key of an entry is the profile and the limit: the two things that decide how
-long a result list may be.  When the store is full one resident is dropped so a
-burst of distinct requests cannot grow it without bound; picking the victim at
-random keeps admission unbiased when the popularity of requests shifts.
+The key of an entry is the profile and the limit: the two things that decide
+what a stored result list may contain.  A request with a different score floor
+reuses the same list and applies its own floor, which keeps one profile from
+being recomputed for every floor.
 
-Values are handed back exactly as they were stored.
+The store never grows past its capacity.  At capacity zero nothing is retained
+but answers stay correct; otherwise the oldest resident is dropped first, so
+eviction is deterministic and repeated runs behave the same way.
+
+Values are handed back as copies: a caller may sort or trim a result without
+corrupting what another caller will read.
 """
 
 from __future__ import annotations
-
-import random
 
 
 class Cache:
     """A small key/value store with a bounded resident count."""
 
     def __init__(self, capacity=8):
-        self.capacity = int(capacity)
+        self.capacity = max(0, int(capacity))
         self._data = {}
         self.hits = 0
         self.misses = 0
@@ -30,16 +33,22 @@ class Cache:
         key = self.key_of(spec)
         if key in self._data:
             self.hits += 1
-            return self._data[key]
+            value = self._data.pop(key)
+            self._data[key] = value  # refresh recency
+            return list(value)
         self.misses += 1
         return None
 
     def put(self, spec, value):
+        if self.capacity <= 0:
+            return
         key = self.key_of(spec)
-        if key not in self._data and len(self._data) > self.capacity:
-            victims = sorted(self._data, key=repr)
-            self._data.pop(random.choice(victims))
-        self._data[key] = value
+        if key in self._data:
+            self._data.pop(key)
+        elif len(self._data) >= self.capacity:
+            oldest = next(iter(self._data))
+            self._data.pop(oldest)
+        self._data[key] = list(value)
 
     def stats(self):
         return {"hits": self.hits, "misses": self.misses, "size": len(self._data)}

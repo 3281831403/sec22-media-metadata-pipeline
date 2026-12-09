@@ -7,15 +7,17 @@ public contract and must stay stable:
               "height": int, "kbps": int, "ms": int}
     Hit    = {"id": str, "profile": str, "score": int, "kbps": int}
     Spec   = {"profile": str, "min_score": int, "limit": int}
+    Answer = {"ok": bool, "hits": [Hit]} or, for a rejected request,
+             {"ok": False, "reason": str, "hits": []}
     State  = see :mod:`mdpipe.pipeline`
 
 A profile is one of "p360", "p540", "p720", "p1080", "p1440"; the table lives in :mod:`mdpipe.index`.
 
-Work is accounted in abstract units.  Every stage charges a unit for each item it
-touches (a raw line, a filed record, a posting entry, an emitted hit).  When a
-caller supplies a meter the stage charges that one, otherwise it charges a
-throw-away meter; that keeps the accounting free of module level state and
-reproducible from run to run.
+Work is accounted in abstract units.  Intake charges one unit per raw line,
+filing one per accepted record and assembly one per result entry assembled on a
+cache miss.  When a caller supplies a meter the stage charges that one,
+otherwise it charges a throw-away meter; that keeps the accounting free of
+module level state and reproducible from run to run.
 """
 
 __all__ = ["Meter", "__version__"]
