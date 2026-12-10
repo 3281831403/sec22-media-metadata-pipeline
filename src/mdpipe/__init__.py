@@ -11,11 +11,12 @@ public contract and must stay stable:
 
 A profile is one of "p360", "p540", "p720", "p1080", "p1440"; the table lives in :mod:`mdpipe.index`.
 
-Work is accounted in abstract units.  Every stage charges a unit for each item it
-touches (a raw line, a filed record, a posting entry, an emitted hit).  When a
-caller supplies a meter the stage charges that one, otherwise it charges a
-throw-away meter; that keeps the accounting free of module level state and
-reproducible from run to run.
+Work is accounted in abstract units.  Intake charges one unit per raw line;
+filing charges one unit per accepted record (profile placement is derived
+inside the index); a query charges one unit per ranking candidate it examines
+on a cache miss.  When a caller supplies a meter the stage charges that one,
+otherwise it charges a throw-away meter; that keeps the accounting free of
+module level state and reproducible from run to run.
 """
 
 __all__ = ["Meter", "__version__"]
